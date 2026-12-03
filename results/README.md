@@ -20,7 +20,7 @@ changes; that is the point.
 | `semi_supervised_report.json` | `tools/train/semi_supervised.py` | Self-training **hurt** |
 | `label_spreading_check.json` | `tools/diagnose/check_label_spreading.py` | The gain **evaporated** under fold permutation |
 | `candidate_features.json` | `tools/diagnose/try_features.py` | 12 literature features tested; 9 came back "noise" |
-| `tracking.json` | `tools/evaluate/eval_tracking.py` | HOTA / IDF1 / MOTA of `person_id` and raw `track_id` against CVAT ground truth, one entry per labelled run (`before`, `after`, ...). **Not yet written:** needs `dataset/mot/<clip>/gt/gt.txt` |
+| `tracking.json` | `tools/evaluate/eval_tracking.py` | On the synthetic occlusion clip (exact ground truth, 6 people): **IDF1 0.527 → 0.980, HOTA 0.535 → 0.864, 11 → 6 people** after the face-assignment and occlusion-scene fixes. A real classroom clip annotated in CVAT is still to come (`dataset/mot/README.md`) |
 | `identity_sweep.json` | `tools/diagnose/sweep_identity.py --save` | Identity settings tuned on one clip and reported on a held-out one. **Not yet written:** needs the two clips |
 
 ## Four of these record failures

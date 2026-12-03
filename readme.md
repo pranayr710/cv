@@ -538,7 +538,10 @@ Stated here rather than discovered later:
   for footage: `tools/diagnose/sweep_identity.py` tunes the identity
   settings on one clip and reports them on another, and
   `tools/evaluate/eval_tracking.py` scores HOTA, IDF1 and MOTA against a
-  CVAT-annotated clip (`dataset/mot/README.md`).
+  CVAT-annotated clip (`dataset/mot/README.md`). On a synthetic clip with
+  exact ground truth -- six people, one hidden for 7 seconds -- the pipeline
+  now resolves 6 people at IDF1 0.98, from 11 at 0.53
+  (`tools/evaluate/synthetic_occlusion_clip.py`, `results/tracking.json`).
 * **Peer context needs a room of five or more.** `peer_count` is `n/(n+8)`
   over the peers in frame, and the fitted minimum of 0.333 means four peers.
   Below that the full model refuses and a **solo model** fitted on the same
