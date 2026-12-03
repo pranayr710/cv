@@ -1,9 +1,9 @@
 # tools/
 
-Seventy-eight scripts, grouped by **what you would open one for**. They were a
+Eighty-one scripts, grouped by **what you would open one for**. They were a
 single flat directory until they weren't navigable: `server.py` sat between
 `semi_supervised.py` and `static/`, and nothing told a reader which three of
-the seventy-eight they actually needed to run the system.
+the eighty-one they actually needed to run the system.
 
 Every script runs two ways — `python tools/<group>/<name>.py` or
 `python -m tools.<group>.<name>` — and takes `--help`.
@@ -12,7 +12,7 @@ Every script runs two ways — `python tools/<group>/<name>.py` or
 |---|---|---|
 | [`run/`](run/) | 17 | **Start here.** What you run to use ClassGraph |
 | [`train/`](train/) | 9 | Fitting the models, and the loop that improves them |
-| [`evaluate/`](evaluate/) | 18 | Measuring the system against ground truth |
+| [`evaluate/`](evaluate/) | 21 | Measuring the system against ground truth |
 | [`diagnose/`](diagnose/) | 17 | One-off investigations; each answers a question |
 | [`data/`](data/) | 13 | Building and maintaining the label and image sets |
 | [`assets/`](assets/) | 4 | Images and charts for the decks and the docs |

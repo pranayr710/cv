@@ -11,7 +11,12 @@ env/
 .ipynb_checkpoints/
 
 datasets/
-dataset/
+dataset/*
+# Tracking ground truth is boxes and ids only -- kilobytes, no pixels -- and
+# results/tracking.json cannot be re-checked without it. Frames never go in.
+!dataset/mot/
+dataset/mot/**/img1/
+dataset/mot/**/*.mp4
 
 # Pipeline output: what a run produces. Megabytes of JSONL per clip, all of
 # it regenerable by running the pipeline again. Nothing in here is a

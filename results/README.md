@@ -20,6 +20,8 @@ changes; that is the point.
 | `semi_supervised_report.json` | `tools/train/semi_supervised.py` | Self-training **hurt** |
 | `label_spreading_check.json` | `tools/diagnose/check_label_spreading.py` | The gain **evaporated** under fold permutation |
 | `candidate_features.json` | `tools/diagnose/try_features.py` | 12 literature features tested; 9 came back "noise" |
+| `tracking.json` | `tools/evaluate/eval_tracking.py` | HOTA / IDF1 / MOTA of `person_id` and raw `track_id` against CVAT ground truth, one entry per labelled run (`before`, `after`, ...). **Not yet written:** needs `dataset/mot/<clip>/gt/gt.txt` |
+| `identity_sweep.json` | `tools/diagnose/sweep_identity.py --save` | Identity settings tuned on one clip and reported on a held-out one. **Not yet written:** needs the two clips |
 
 ## Four of these record failures
 
