@@ -40,7 +40,7 @@ isolation.
 | | Objective | Success criterion | Status |
 |---|---|---|---|
 | O1 | Detect every student in frame | Recall on real frames; back rows not lost to downscaling | **Done** — P 82.2% / R 90.6% / F1 86.2% vs human labels |
-| O2 | Stable identity within a session | One id per student across occlusion; never crosses sessions | **Regressed, in repair** — duplicates and merges fixed, now over-splits (18 ids / 8 people) |
+| O2 | Stable identity within a session | One id per student across occlusion; never crosses sessions | **Regressed, in repair** — duplicates and merges fixed, now over-splits (18 ids / 8 people). Held-out sweep and HOTA/IDF1 scorer built; not yet run on footage |
 | O3 | Per-student attention over time | Windowed distribution over 6 categories, not per-frame verdicts | **Done as logic**, but calibration never fires on panning footage |
 | O4 | Flag device distraction and eye closure | Phone-overlap + gaze-down; EAR eye state | **Done** — `using_device` F1 72.0%; EAR limited to ~55 students by landmark coverage |
 | O5 | Peer orientation and group activity | Geometric pairs now; scene graph + GAR next | **In progress** — geometry exists with one documented false positive; graph not built |

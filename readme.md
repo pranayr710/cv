@@ -63,7 +63,7 @@ export CLASSGRAPH_TOKEN=classgraph     # bash
 classgraph video --dir <folder of clips> --out outputs/run1   # recorded footage, no browser
 classgraph live                                               # webcam, no browser
 classgraph train                                              # refit the attention model
-pytest                                                        # 743 tests
+pytest                                                        # 774 tests
 ```
 ---
 
@@ -121,7 +121,12 @@ presenting a coin flip as an answer.
 
 **Output.** Three files: `raw.jsonl` (one record per frame, matching
 `schema.json`), `live_graph.jsonl` (the scene graph — students as nodes,
-relations as edges), and the profiles plus an HTML report.
+relations as edges), and the profiles plus an HTML report. A batch run also
+writes `attendance.csv` — who was present, from when to when, minutes
+present, and how much of it was confirmed by face — and
+`attendance_excluded.csv`, which lists every identity left off and why (never
+face-verified, the instructor, a wall poster, too brief), so nobody drops out
+silently.
 
 ### The workflow
 
@@ -323,7 +328,7 @@ all three stores, and a SQLite session history. A classroom system holds
 biometric data about minors; these are the properties it needs before it can
 be installed anywhere.
 
-**Measuring, continuously.** 743 tests. Every number quoted is reproducible
+**Measuring, continuously.** 774 tests. Every number quoted is reproducible
 from `results/`, and four of the fourteen reports there record something that
 did *not* work.
 
@@ -414,7 +419,7 @@ Then check the machine before spending an evening on it:
 
 ```bash
 classgraph doctor     # every dependency, weight, camera, and the free disk
-pytest                # 743 tests; model-backed ones skip rather than fake a pass
+pytest                # 774 tests; model-backed ones skip rather than fake a pass
 ```
 
 ### The order, and why it is an order
@@ -493,7 +498,7 @@ classgraph/   the installed CLI (classgraph serve / video / live / train)
 models/       the three trained scorers the system loads at runtime (tracked)
 results/      the measurement behind every number above (tracked)
 outputs/      what a run produces — disposable, gitignored
-tests/        743 tests; model-backed ones skip cleanly rather than faking a pass
+tests/        774 tests; model-backed ones skip cleanly rather than faking a pass
 docs/         setup, plans, literature review, privacy, per-person work split
 ppt/          deck builders; the decks are written to the root
 schema.json   the frozen per-frame output contract
@@ -529,7 +534,11 @@ Stated here rather than discovered later:
 
 * **The roster over-counts.** 13–18 ids for 8 real people, narrowed to
   re-identification across temporal gaps. Per-student figures are sound per
-  id; the headcount is not.
+  id; the headcount is not. The tooling to settle it is in place and waiting
+  for footage: `tools/diagnose/sweep_identity.py` tunes the identity
+  settings on one clip and reports them on another, and
+  `tools/evaluate/eval_tracking.py` scores HOTA, IDF1 and MOTA against a
+  CVAT-annotated clip (`dataset/mot/README.md`).
 * **Peer context needs a room of five or more.** `peer_count` is `n/(n+8)`
   over the peers in frame, and the fitted minimum of 0.333 means four peers.
   Below that the full model refuses and a **solo model** fitted on the same
