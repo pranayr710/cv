@@ -175,6 +175,47 @@ def test_scrfd_det_size_is_clamped_to_native_resolution() -> None:
     assert _effective_det_size((1600, 1600), 1088, 1920) == (1600, 1600)
 
 
+def test_scrfd_clamp_actually_reaches_the_model() -> None:
+    """The clamp is worthless unless the detector really runs at that size.
+
+    InsightFace applies det_size on the first prepare() only and ignores later
+    ones with a printed warning, so re-preparing left SCRFD at 1600 on every
+    frame. This fake behaves the same way: only a fix that bypasses prepare()
+    on a size change passes.
+    """
+    from types import SimpleNamespace
+
+    from backend.config import CONFIG
+    from backend.face_detect import FaceDetector
+
+    class OneShotApp:
+        def __init__(self):
+            self.det_size = None
+            self.det_model = SimpleNamespace(input_size=None)
+
+        def prepare(self, ctx_id, det_size, det_thresh):
+            if self.det_model.input_size is None:   # later calls are ignored
+                self.det_size = det_size
+                self.det_model.input_size = det_size
+
+        def get(self, frame):
+            return []
+
+    detector = FaceDetector.__new__(FaceDetector)
+    detector.config = CONFIG.face
+    detector._app = OneShotApp()
+    detector._prepared_size = None
+    detector._prepare(tuple(CONFIG.face.scrfd_det_size))
+    assert detector._app.det_model.input_size == (1600, 1600)
+
+    import numpy as np
+
+    detector.detect(np.zeros((807, 802, 3), dtype=np.uint8))
+    assert detector._app.det_model.input_size == _effective_det_size((1600, 1600), 807, 802)
+    detector.detect(np.zeros((1088, 1920, 3), dtype=np.uint8))
+    assert detector._app.det_model.input_size == (1600, 1600)
+
+
 def test_config_defaults_are_consistent() -> None:
     """Seeding and face assignment must agree on what 'covered' means.
 

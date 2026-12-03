@@ -269,11 +269,23 @@ class FaceDetector:
         """
         if self._prepared_size == det_size:
             return
-        self._app.prepare(
-            ctx_id=0,
-            det_size=det_size,
-            det_thresh=self.config.scrfd_det_thresh,
-        )
+        if self._prepared_size is None:
+            self._app.prepare(
+                ctx_id=0,
+                det_size=det_size,
+                det_thresh=self.config.scrfd_det_thresh,
+            )
+        else:
+            # InsightFace honours det_size on the FIRST prepare() only. A
+            # second call prints "det_size is already set in detection model,
+            # ignore" and keeps the old size, so the clamp in
+            # _effective_det_size silently never took effect: every frame
+            # smaller than 1600 px was still upscaled to 1600, which loses
+            # close faces (0 of 1 on frontal_face.jpg, against 1 of 1 at the
+            # clamped 832). The detector reads its size from input_size on
+            # every detect(), so setting it there is what actually resizes.
+            self._app.det_size = det_size
+            self._app.det_model.input_size = det_size
         self._prepared_size = det_size
 
     def detect(self, frame: np.ndarray) -> list[DetectedFace]:
