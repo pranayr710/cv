@@ -20,6 +20,13 @@ pipeline found but could not name is absent from every report. Negative
 (never face-verified) person ids are real, distinct identities and are written
 as ``1000000 + |id|`` because MOT ids must be positive.
 
+Scenes. batch_session splits a recording into scenes where the picture
+changes sharply and resolves identity per scene. The tracker restarts at each
+scene, so tracker ids and never-verified (negative) person ids are written as
+``scene * 10000000 + id``; positive person ids are already unique. A run of
+several clips has one frame counter across all of them, so score it against
+ground truth for the first clip only, or run each clip on its own.
+
 Frame numbers. ``tools/run/batch_session.py`` numbers ANALYSED frames 0, 1,
 2... and stamps ``timestamp_ms`` as if the video were 30 fps, so the source
 frame is ``frame_id * sample_rate``. ``backend.integrate`` instead writes the
@@ -41,6 +48,7 @@ from pathlib import Path
 from typing import Any
 
 NEGATIVE_ID_BASE = 1_000_000
+SCENE_ID_STRIDE = 10_000_000
 
 
 def read_jsonl(path: str | Path) -> list[dict[str, Any]]:
@@ -80,10 +88,7 @@ def to_mot(
     tracks: dict[int, list[tuple[int, tuple]]] = {}
     frames: list[int] = []
     for r in records:
-        if r.get("scene") not in (None, 0):
-            raise ValueError(
-                "this run spans several clips (scene > 0); export one clip's run, "
-                "since MOT frame numbers are per clip")
+        scene = int(r.get("scene") or 0)
         f = int(r["frame_id"]) * step + 1
         frames.append(f)
         for p in r.get("persons") or ():
@@ -91,7 +96,16 @@ def to_mot(
             if pid is None or not p.get("bbox"):
                 continue
             x, y, w, h = (float(v) for v in p["bbox"][:4])
-            tracks.setdefault(f, []).append((mot_id(int(pid)), (x, y, w, h), float(p.get("confidence") or 1.0)))
+            pid = int(pid)
+            # Positive person ids are already unique across scenes
+            # (batch_session offsets them). Tracker ids and never-verified
+            # negative ids restart in every scene, so they are namespaced by
+            # scene or two different people would share one MOT id.
+            if id_kind == "track" or pid < 0:
+                out_id = scene * SCENE_ID_STRIDE + mot_id(pid)
+            else:
+                out_id = pid
+            tracks.setdefault(f, []).append((out_id, (x, y, w, h), float(p.get("confidence") or 1.0)))
     return {f: [(i, b) for i, b, _ in rows] for f, rows in tracks.items()}, sorted(set(frames)), tracks
 
 

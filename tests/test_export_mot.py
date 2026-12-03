@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import json
 
-import pytest
-
 from tools.evaluate.eval_tracking import record, score_run
 from tools.evaluate.export_mot import frame_step, main, mot_id, to_mot
 
@@ -35,9 +33,15 @@ def test_ids_null_skipped_negative_mapped_positive():
     assert mot_id(-1) == 1_000_001
 
 
-def test_multi_clip_run_is_refused():
-    with pytest.raises(ValueError):
-        to_mot([rec(0, 0, scene=1)])
+def test_ids_that_restart_per_scene_are_namespaced():
+    records = [rec(0, 0, (3, 1, [0, 0, 5, 5]), (-1, 2, [9, 9, 5, 5]), scene=0),
+               rec(1, 166, (4, 1, [0, 0, 5, 5]), (-1, 2, [9, 9, 5, 5]), scene=1)]
+    person, _, _ = to_mot(records, "person", step=1)
+    assert [i for i, _ in person[1]] == [3, 1_000_001]
+    assert [i for i, _ in person[2]] == [4, 10_000_000 + 1_000_001]
+    track, _, _ = to_mot(records, "track", step=1)
+    assert [i for i, _ in track[1]] == [1, 2]
+    assert [i for i, _ in track[2]] == [10_000_001, 10_000_002]
 
 
 def test_cli_writes_mot_lines(tmp_path):
