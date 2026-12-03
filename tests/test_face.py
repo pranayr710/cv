@@ -227,3 +227,32 @@ def test_analyze_rejects_bad_input(analyzer: FaceAnalyzer) -> None:
         analyzer.analyze(black, [(0, 0, 10)])  # bbox too short
     with pytest.raises(ValueError):
         analyzer.analyze(black, [(0, 0, 0, 10)])  # non-positive width
+
+
+# --------------------------------------------------------------------------- #
+# Face-to-person assignment (no models needed).
+# --------------------------------------------------------------------------- #
+
+
+def test_face_inside_two_boxes_goes_to_the_body_it_heads() -> None:
+    """Measured on a six-person photo (person and face boxes from the real
+    detectors): the seated woman's face lies inside her own box and inside the
+    box of the man standing behind her. Strongest-face-first gave it to him."""
+    from backend.face import assign_faces
+
+    standing = (871, 14, 405, 455)
+    seated = (980, 244, 298, 427)
+    her_face = (1132, 266, 94, 133)     # the stronger detection, listed first
+    his_face = (904, 52, 113, 152)
+    assert assign_faces([her_face, his_face], [standing, seated], 0.5) == {1: 0, 0: 1}
+
+
+def test_assignment_is_one_to_one_and_respects_containment() -> None:
+    from backend.face import assign_faces
+
+    person = (0, 0, 100, 200)
+    assert assign_faces([(10, 10, 30, 30), (40, 10, 30, 30)], [person], 0.5) == {0: 0}
+    assert assign_faces([(90, 10, 30, 30)], [person], 0.5) == {}     # only a third inside
+    assert assign_faces([], [person], 0.5) == {}
+    # A lone person keeps a face low in their box (leaning forward).
+    assert assign_faces([(30, 150, 30, 30)], [person], 0.5) == {0: 0}

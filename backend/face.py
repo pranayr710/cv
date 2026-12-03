@@ -250,6 +250,61 @@ def _containment(inner: Bbox, outer: Bbox) -> float:
     return inter / inner_area
 
 
+def _head_position_score(face: Bbox, person: Bbox) -> float:
+    """How plausible it is that ``face`` is the head of the body in ``person``.
+
+    A head sits at the top of its own body box. A face low inside a box is
+    usually someone else's -- a seated student's face inside the box of the
+    person standing behind them. Returns 1.0 for a face centred at the top of
+    the box, falling to 0.5 for one centred at the bottom.
+    """
+    _, py, _, ph = person
+    if ph <= 0:
+        return 0.5
+    centre_y = face[1] + face[3] / 2.0
+    rel = min(1.0, max(0.0, (centre_y - py) / ph))
+    return 1.0 - 0.5 * rel
+
+
+def assign_faces(
+    faces: Sequence[Bbox], persons: Sequence[Bbox], min_containment: float
+) -> dict[int, int]:
+    """Match each face to at most one person box, and each box to one face.
+
+    Every (face, person) pair with containment of at least ``min_containment``
+    is scored by containment times :func:`_head_position_score`, and pairs are
+    taken best first. Taking FACES best first instead (strongest detection
+    picks its box, ties to the lower index) let a face that lies inside two
+    overlapping boxes go to the wrong one -- measured on a six-person photo:
+    a seated woman's face was given to the man standing behind her, his own
+    face was then left with no box, and she was left with no face, so one
+    identity was built from the wrong person's face and the other from none.
+
+    Args:
+        faces: Face boxes ``(x, y, w, h)``, in detection order.
+        persons: Person boxes ``(x, y, w, h)``.
+        min_containment: Minimum share of a face inside a box to pair them.
+
+    Returns:
+        ``{person_index: face_index}``.
+    """
+    pairs = []
+    for fi, face in enumerate(faces):
+        for pi, person in enumerate(persons):
+            c = _containment(face, person)
+            if c >= min_containment:
+                pairs.append((c * _head_position_score(face, person), fi, pi))
+    pairs.sort(key=lambda t: (-t[0], t[1], t[2]))
+    taken_faces: set[int] = set()
+    assigned: dict[int, int] = {}
+    for _score, fi, pi in pairs:
+        if fi in taken_faces or pi in assigned:
+            continue
+        assigned[pi] = fi
+        taken_faces.add(fi)
+    return assigned
+
+
 def _iou(a: Bbox, b: Bbox) -> float:
     """Intersection-over-union of two boxes.
 
@@ -557,22 +612,13 @@ class FaceAnalyzer:
         if detections is None:
             detections = self._face_detector.detect(frame)
 
-        # Greedy assignment, strongest detection first (SCRFD returns them
-        # sorted). Each face goes to the person box that contains most of it,
-        # and neither a face nor a person can be claimed twice.
-        assigned: dict[int, object] = {}
-        matched_faces = 0
-        for det in detections:
-            best_idx, best_score = -1, 0.0
-            for person_idx, person_box in enumerate(boxes):
-                if person_idx in assigned:
-                    continue
-                score = _containment(det.bbox, person_box)
-                if score > best_score:
-                    best_idx, best_score = person_idx, score
-            if best_idx >= 0 and best_score >= self.config.assign_min_containment:
-                assigned[best_idx] = det
-                matched_faces += 1
+        # Best (face, person) PAIR first, judged by containment and by the
+        # face sitting where a head would -- see assign_faces. Neither a face
+        # nor a person can be claimed twice.
+        pairing = assign_faces([d.bbox for d in detections], boxes,
+                               self.config.assign_min_containment)
+        assigned: dict[int, object] = {p: detections[f] for p, f in pairing.items()}
+        matched_faces = len(assigned)
 
         results: list[FaceResult] = []
         for person_idx in range(len(boxes)):
