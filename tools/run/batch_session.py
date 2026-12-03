@@ -141,6 +141,20 @@ SCENE_MERGE_CORRELATION = 0.95
 #: it cannot support an identity roster of its own.
 MIN_SCENE_FRAMES = 15
 
+#: A segment with the SAME room on both sides, shorter than this, is that room
+#: with something in front of the lens -- not a different room.
+#:
+#: The merge above compares each segment's MEDIAN appearance with the room's,
+#: which only works while the obstruction is a minority of the segment. Once
+#: something covers a quarter of the frame for the whole segment (a teacher
+#: standing by the camera, a board carried past slowly), the median is the
+#: obstruction and the merge fails. Measured on a 40-second test clip of six
+#: people with one hidden behind a patch of the room's own wall for 7 seconds:
+#: consecutive correlation fell to 0.852, the segment was made a scene of its
+#: own, and every person in it was given a second identity -- 11 ids for 6
+#: people. No class leaves a room and returns within 30 seconds.
+MAX_OCCLUSION_SECONDS = 30.0
+
 
 def ordered_clips(directory: Path, pattern: str) -> list[Path]:
     """Return the clips in numeric order.
@@ -210,34 +224,34 @@ def _histogram(frame):
     return cv2.normalize(hist, hist).flatten()
 
 
-def plan_scenes(clips, sample_rate):
-    """Decide the scene of every sampled frame, before any model runs.
+def _occlusion_frames(clips, sample_rate) -> int:
+    """MAX_OCCLUSION_SECONDS in sampled frames, at the first clip's frame rate."""
+    import cv2
+
+    fps = 30.0
+    if clips:
+        capture = cv2.VideoCapture(str(clips[0]))
+        fps = capture.get(cv2.CAP_PROP_FPS) or 30.0
+        capture.release()
+    return int(MAX_OCCLUSION_SECONDS * fps / max(1, sample_rate))
+
+
+def segment_scenes(hists, max_occlusion_frames: int = 0) -> list[int]:
+    """Scene id per sampled frame, from per-frame colour histograms.
+
+    Split out of :func:`plan_scenes` so it can be tested without video.
 
     Args:
-        clips: The clips, in order.
-        sample_rate: Take every Nth frame, matching the perception pass.
+        hists: One :func:`_histogram` per sampled frame, in order.
+        max_occlusion_frames: Longest same-room-on-both-sides segment that is
+            folded back into that room (step 4). 0 disables the step.
 
     Returns:
-        A list of scene ids, one per sampled frame.
-
-    This is a separate decode-only pass, and it is worth its cost. Scene
-    membership has to be known BEFORE perception, because each scene gets its
-    own identity resolver and a resolver cannot be split after the fact.
-    Deciding it during perception forced a purely local choice -- compare this
-    frame with the last one -- which cannot recognise a room being revisited.
-    Decoding is cheap next to detection and face embedding.
+        Scene ids, numbered 0, 1, 2 in order of first appearance.
     """
     import cv2
     import numpy as np
 
-    hists = []
-    for clip in clips:
-        capture = cv2.VideoCapture(str(clip))
-        declared = int(capture.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
-        for index, frame in iter_frames(capture, declared):
-            if index % sample_rate == 0:
-                hists.append(_histogram(frame))
-        capture.release()
     if not hists:
         return []
 
@@ -274,9 +288,59 @@ def plan_scenes(clips, sample_rate):
         else:
             canonical[scene] = scene
 
+    scenes = [canonical[s] for s in scenes]
+
+    # 4. a short stretch between two runs of the same room is that room,
+    #    obstructed (see MAX_OCCLUSION_SECONDS)
+    runs: list[list[int]] = []          # [scene, start, length]
+    for i, scene in enumerate(scenes):
+        if runs and runs[-1][0] == scene:
+            runs[-1][2] += 1
+        else:
+            runs.append([scene, i, 1])
+    for k in range(1, len(runs) - 1):
+        before, here, after = runs[k - 1], runs[k], runs[k + 1]
+        if before[0] == after[0] != here[0] and here[2] <= max_occlusion_frames:
+            for i in range(here[1], here[1] + here[2]):
+                scenes[i] = before[0]
+            here[0] = before[0]
+
     # renumber densely so scene ids read 0, 1, 2 rather than 0, 3, 5
-    order = {s: i for i, s in enumerate(sorted(set(canonical.values())))}
-    return [order[canonical[s]] for s in scenes]
+    order = {s: i for i, s in enumerate(dict.fromkeys(scenes))}
+    return [order[s] for s in scenes]
+
+
+def plan_scenes(clips, sample_rate):
+    """Decide the scene of every sampled frame, before any model runs.
+
+    Args:
+        clips: The clips, in order.
+        sample_rate: Take every Nth frame, matching the perception pass.
+
+    Returns:
+        A list of scene ids, one per sampled frame.
+
+    This is a separate decode-only pass, and it is worth its cost. Scene
+    membership has to be known BEFORE perception, because each scene gets its
+    own identity resolver and a resolver cannot be split after the fact.
+    Deciding it during perception forced a purely local choice -- compare this
+    frame with the last one -- which cannot recognise a room being revisited.
+    Decoding is cheap next to detection and face embedding.
+    """
+    import cv2
+
+    hists = []
+    for clip in clips:
+        capture = cv2.VideoCapture(str(clip))
+        declared = int(capture.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+        for index, frame in iter_frames(capture, declared):
+            if index % sample_rate == 0:
+                hists.append(_histogram(frame))
+        capture.release()
+    if not hists:
+        return []
+
+    return segment_scenes(hists, max_occlusion_frames=_occlusion_frames(clips, sample_rate))
 
 
 def run(args, on_frame=None) -> int:
