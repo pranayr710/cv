@@ -517,6 +517,11 @@ def run(args, on_frame=None) -> int:
         json.dumps(list(profiles.values()), indent=2), encoding="utf-8")
     students = [p for p in profiles.values() if p.get("is_student")]
 
+    # Attendance reads the two files just written. Anonymous on purpose, for
+    # the same reason the report below is: ids here are not gallery ids.
+    from backend.attendance import write_attendance
+    attendance_path, _, present, _ = write_attendance(out)
+
     # Deliberately NOT the enrolled gallery. TwoPassIdentityResolver numbers
     # people 1..N within this run, and the enrolled gallery numbers them
     # 1..M within itself; the two are unrelated and overlap. Naming by id
@@ -533,6 +538,7 @@ def run(args, on_frame=None) -> int:
     print(f"\n{kept} frames in {time.time() - started:.0f}s | "
           f"{len(students)} students profiled")
     print(f"report: {report}")
+    print(f"attendance: {present} present -> {attendance_path}")
 
     # The folder answers questions about this recording; the database answers
     # the ones that span recordings. Writing both costs a second and means a
