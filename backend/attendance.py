@@ -32,7 +32,8 @@ Rules this module keeps
   that was resolved against the gallery.
 
 ``confidence`` is the share of an identity's sightings in which its face was
-actually seen. The rest were carried by body tracking alone, which keeps a
+actually seen. An identity is listed when that share is at least 25% or the
+face was seen clearly at least 10 times. The rest were carried by body tracking alone, which keeps a
 track but cannot tell who is in it; an identity held mostly by tracking is the
 kind that absorbs a neighbour (the 3-person merge in the audit).
 
@@ -59,8 +60,15 @@ from typing import Any
 
 #: Below this share of face-verified sightings an identity is listed as
 #: excluded rather than marked present: most of its presence rests on a body
-#: track that could belong to anyone.
+#: track that could belong to anyone...
 MIN_CONFIDENCE: float = 0.25
+
+#: ...unless the face was seen clearly at least this many times anyway. The
+#: share alone excluded a person who sat in view for a whole 40-second test
+#: clip with their face clear in 29 of 197 frames (15%): turned half away,
+#: but identified many times over. The share measures how much of the
+#: presence is face-backed; this count measures whether the identity is.
+MIN_FACE_SIGHTINGS: int = 10
 
 #: A sighting never covers more than this, whatever the sampling gap: a
 #: recording with a long pause would otherwise credit the whole pause.
@@ -155,6 +163,7 @@ def build_attendance(
     profiles: Iterable[Mapping[str, Any]],
     names: Mapping[int, str] | None = None,
     min_confidence: float = MIN_CONFIDENCE,
+    min_face_sightings: int = MIN_FACE_SIGHTINGS,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Attendance rows and excluded rows for one session.
 
@@ -166,6 +175,8 @@ def build_attendance(
         names: Optional ``{person_id: name}`` resolved against the enrolled
             gallery. Omit it for an anonymous run.
         min_confidence: Floor on the face-verified share of sightings.
+        min_face_sightings: An identity whose face was seen at least this many
+            times is listed even below ``min_confidence``.
 
     Returns:
         ``(attendance, excluded)``, each a list of dicts keyed by
@@ -201,11 +212,12 @@ def build_attendance(
         elif not profile.get("is_student"):
             reason = str(profile.get("rejected_reason") or "not a student")
             kind = reason.split(":", 1)[0].strip() or "rejected"
-        elif confidence < min_confidence:
+        elif confidence < min_confidence and s.with_face < min_face_sightings:
             kind, reason = "low_confidence", (
                 f"face seen in {s.with_face} of {n} sightings "
-                f"({confidence:.0%}), below the {min_confidence:.0%} floor -- "
-                "presence rests mostly on a body track that could be anyone")
+                f"({confidence:.0%}), below both the {min_confidence:.0%} floor "
+                f"and {min_face_sightings} clear sightings -- presence rests "
+                "mostly on a body track that could be anyone")
         else:
             attendance.append({"student_id": pid, "name": names.get(pid, ""),
                                **common, "_t0": min(s.times_ms)})

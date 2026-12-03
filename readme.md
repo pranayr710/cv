@@ -63,7 +63,7 @@ export CLASSGRAPH_TOKEN=classgraph     # bash
 classgraph video --dir <folder of clips> --out outputs/run1   # recorded footage, no browser
 classgraph live                                               # webcam, no browser
 classgraph train                                              # refit the attention model
-pytest                                                        # 774 tests
+pytest                                                        # 785 tests
 ```
 ---
 
@@ -328,7 +328,7 @@ all three stores, and a SQLite session history. A classroom system holds
 biometric data about minors; these are the properties it needs before it can
 be installed anywhere.
 
-**Measuring, continuously.** 774 tests. Every number quoted is reproducible
+**Measuring, continuously.** 785 tests. Every number quoted is reproducible
 from `results/`, and four of the fourteen reports there record something that
 did *not* work.
 
@@ -419,7 +419,7 @@ Then check the machine before spending an evening on it:
 
 ```bash
 classgraph doctor     # every dependency, weight, camera, and the free disk
-pytest                # 774 tests; model-backed ones skip rather than fake a pass
+pytest                # 785 tests; model-backed ones skip rather than fake a pass
 ```
 
 ### The order, and why it is an order
@@ -498,7 +498,7 @@ classgraph/   the installed CLI (classgraph serve / video / live / train)
 models/       the three trained scorers the system loads at runtime (tracked)
 results/      the measurement behind every number above (tracked)
 outputs/      what a run produces — disposable, gitignored
-tests/        774 tests; model-backed ones skip cleanly rather than faking a pass
+tests/        785 tests; model-backed ones skip cleanly rather than faking a pass
 docs/         setup, plans, literature review, privacy, per-person work split
 ppt/          deck builders; the decks are written to the root
 schema.json   the frozen per-frame output contract

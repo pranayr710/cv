@@ -100,6 +100,15 @@ def test_confidence_floor_is_the_share_of_face_sightings():
     assert rows == [] and excluded[0]["kind"] == "low_confidence"
 
 
+def test_many_clear_sightings_count_even_as_a_small_share():
+    # Half turned away: face in 12 of 100 sightings -- 12%, but 12 times over.
+    frames = [frame(t * 1000, (6, t % 8 == 0 and t < 96)) for t in range(100)]
+    rows, excluded = build_attendance(frames, [student(6)])
+    assert [r["student_id"] for r in rows] == [6] and rows[0]["confidence"] == 0.12
+    rows, excluded = build_attendance(frames, [student(6)], min_face_sightings=20)
+    assert rows == [] and excluded[0]["kind"] == "low_confidence"
+
+
 def test_names_only_when_supplied():
     rows, _ = build_attendance([frame(0, (1, True))], [student(1)], names={1: "Asha"})
     assert rows[0]["name"] == "Asha"
