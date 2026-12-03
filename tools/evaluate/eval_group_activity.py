@@ -23,6 +23,10 @@ Prediction input: JSONL, one record per clip::
 
     {"clip_id": "clip_0001", "label": "high"}          # or "medium"/"low"
     {"clip_id": "clip_0002", "label": null}            # explicit abstention
+    {"clip_id": "clip_0003", "label": "low", "confidence": 0.71}   # optional
+
+With a ``confidence`` on every labelled clip, expected calibration error is
+reported too; coverage (share of clips labelled) is always reported.
 
 Usage:
     python -m tools.evaluate.eval_group_activity \
@@ -117,6 +121,31 @@ def load_predictions(path: Path) -> list[dict[str, object]]:
     return records
 
 
+def expected_calibration_error(
+    confidences: list[float], correct: list[bool], n_bins: int = 10
+) -> float | None:
+    """ECE: |accuracy - mean confidence| per equal-width confidence bin,
+    weighted by the bin's share of predictions (Guo et al., ICML 2017).
+
+    ``None`` when there is nothing to judge. A model that says 0.9 and is
+    right 60% of the time cannot back an abstention threshold, which is why
+    this sits next to accuracy for any model that abstains on confidence.
+    """
+    n = len(confidences)
+    if n == 0 or n != len(correct):
+        return None
+    total = 0.0
+    for b in range(n_bins):
+        lo, hi = b / n_bins, (b + 1) / n_bins
+        idx = [i for i, c in enumerate(confidences)
+               if (lo < c <= hi) or (b == 0 and c == 0.0)]
+        if idx:
+            acc = sum(correct[i] for i in idx) / len(idx)
+            conf = sum(confidences[i] for i in idx) / len(idx)
+            total += len(idx) / n * abs(acc - conf)
+    return total
+
+
 def evaluate(
     pairs: list[tuple[dict[str, object], dict[str, str]]],
     abstain_policy: str,
@@ -159,8 +188,18 @@ def evaluate(
         if per_class[lab]["support"]:
             f1s.append(f1)
 
+    # Calibration only when EVERY scored prediction states its confidence:
+    # an ECE over the subset that happened to carry one is a different number.
+    confs = [p.get("confidence") for p, _ in scored]
+    ece = None
+    if scored and all(isinstance(c, (int, float)) for c in confs):
+        ece = expected_calibration_error(
+            [float(c) for c in confs], [p["label"] == t["label"] for p, t in scored])
+
     return {
         "n_pairs": len(pairs),
+        "coverage": round(n_scored / len(pairs), 4) if pairs else None,
+        "ece": round(ece, 4) if ece is not None else None,
         "n_abstained": n_abstained,
         "n_scored": n_scored,
         "accuracy": round(correct / acc_denom, 4) if acc_denom else None,
@@ -242,6 +281,10 @@ def main(argv: list[str] | None = None) -> int:
         print("accuracy = undefined (nothing scored)")
     if results["macro_f1"] is not None:
         print(f"macro-F1 = {results['macro_f1']:.3f}   (classes: {'/'.join(LABELS)})")
+    if results["coverage"] is not None:
+        print(f"coverage = {results['coverage']:.3f}   (share of clips given a label)")
+    if results["ece"] is not None:
+        print(f"ECE      = {results['ece']:.3f}   (10 bins; needs a confidence on every prediction)")
     if args.human_agreement is not None:
         print(
             f"human inter-rater agreement (supplied) = {args.human_agreement:.3f}"

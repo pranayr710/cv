@@ -61,3 +61,28 @@ def test_abstain_policies_differ_and_are_counted() -> None:
     assert excl["accuracy"] == 1.0            # only scored clip is correct
     assert wrong["accuracy"] == pytest.approx(1 / 3, abs=1e-3)  # tool rounds 4dp
     assert excl["wilson95"][0] > wrong["wilson95"][0]
+
+
+def test_coverage_counts_abstentions() -> None:
+    pairs = [pair("high", "high"), pair(None, "low"), pair("low", "low"), pair(None, "high")]
+    assert evaluate(pairs, abstain_policy="exclude")["coverage"] == 0.5
+
+
+def test_ece_only_when_every_prediction_has_a_confidence() -> None:
+    from tools.evaluate.eval_group_activity import expected_calibration_error
+
+    # Says 0.9, right half the time -> off by 0.4.
+    assert expected_calibration_error([0.9, 0.9], [True, False]) == pytest.approx(0.4)
+    # Perfectly calibrated within its bin.
+    assert expected_calibration_error([0.75, 0.75, 0.75, 0.75],
+                                      [True, True, True, False]) == pytest.approx(0.0)
+    assert expected_calibration_error([], []) is None
+
+    def conf_pair(label, truth, c):
+        p, t = pair(label, truth)
+        p["confidence"] = c
+        return p, t
+
+    res = evaluate([conf_pair("high", "high", 0.9), conf_pair("low", "high", 0.9)], "exclude")
+    assert res["ece"] == pytest.approx(0.4)
+    assert evaluate([conf_pair("high", "high", 0.9), pair("low", "high")], "exclude")["ece"] is None
