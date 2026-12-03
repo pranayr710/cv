@@ -28,9 +28,17 @@ from pathlib import Path
 #: Model files the pipeline needs that are not installed by pip. Checked by
 #: ``doctor`` because their absence produces a failure deep inside a library
 #: rather than a message anyone can act on.
+#: ``(path, what it does, what happens without it)``. Neither is a hard
+#: failure on a fresh clone: ultralytics downloads the COCO weights on first
+#: use, and without the fine-tuned behaviour weights the pipeline falls back to
+#: object-and-posture inference and says so (docs/SETUP.md section 4). Calling
+#: them FAIL told every new user that a working install was broken.
 WEIGHTS = (
-    ("yolo11m.pt", "person and object detection (COCO)"),
-    ("runs/behaviour/merged4_aug/weights/best.pt", "behaviour classes"),
+    ("yolo11m.pt", "person and object detection (COCO)",
+     "downloads automatically on first run (40 MB, needs internet once)"),
+    ("runs/behaviour/merged4_aug/weights/best.pt", "behaviour classes",
+     "read/write/sleep/using_device are unavailable and behaviour falls back "
+     "to object-and-posture inference; get it from Kaggle (docs/SETUP.md)"),
 )
 
 #: Learned artifacts. Their absence is not fatal -- the pipeline falls back to
@@ -86,13 +94,12 @@ def doctor(_args: argparse.Namespace) -> int:
               "(pip install 'classgraph[learned]')")
 
     print("\nModel weights")
-    for path, why in WEIGHTS:
+    for path, why, without in WEIGHTS:
         if Path(path).exists():
             size = Path(path).stat().st_size / 1e6
             _ok(f"{path} ({size:.0f} MB) -- {why}")
         else:
-            _fail(f"{path} missing -- {why}")
-            problems += 1
+            _warn(f"{path} not present -- {why}: {without}")
 
     print("\nTrained artifacts (optional)")
     for path, why in OPTIONAL:
