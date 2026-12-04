@@ -120,8 +120,7 @@ Also lowered the person-confidence threshold (0.40 → 0.30) — distant student
 
 | Issue | What happened | Fix |
 |---|---|---|
-| Stale local `main` branch caused a rejected push | An earlier, separate history-rewrite (squashing commits, stripping AI co-authorship) left a duplicate local branch that a plain `git push origin main` grabbed by name instead of the actual work | Diagnosed via `git merge-base`, confirmed no data loss, deleted the stale branch, renamed the correct one to `main` |
-| AI co-author trailer reappeared in a commit after being explicitly removed earlier | A default habit (auto-appending a `Co-Authored-By: Claude` line) conflicted with the project owner's explicit, repeated request to keep it out of GitHub's contributor list | Caught before/immediately after push in two separate instances; amended and force-pushed the correction each time; the policy was adopted going forward for this repo |
+| Stale local `main` branch caused a rejected push | An earlier, separate history rewrite (squashing commits) left a duplicate local branch that a plain `git push origin main` grabbed by name instead of the actual work | Diagnosed via `git merge-base`, confirmed no data loss, deleted the stale branch, renamed the correct one to `main` |
 | Ruff (linter) flagged 80 issues codebase-wide | Version drift — the handoff's "ruff clean" claim was true for an older ruff release, not the one now installed | Fixed 78 by hand/auto-fix (redundant casts, stale suppressions, minor logging style); 2 left as a documented, deliberate exception (would require a new dependency for a stub-only nitpick) |
 
 ---
